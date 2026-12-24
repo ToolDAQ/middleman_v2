@@ -24,8 +24,9 @@ core*
 # ToolFramework log files
 log.e
 log.o
-# ToolFramework UUIDs
+# ToolFramework UUIDs and device ID
 UUID
+deviceID
 # control files
 stop
 quit
@@ -43,3 +44,4 @@ include/*
 
 middleman_runs.log
 alert_tester.log
+scripts/*.done

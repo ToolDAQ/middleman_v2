@@ -50,7 +50,8 @@ while [ true ]; do
 	echo -n "starting middleman at " >> middleman_runs.log
 	date >> middleman_runs.log
 	DATETIME=$(date +%s)
-	./main ./configfiles/middleman/ToolChainConfig 2> >(tee middleman_errors_${DATETIME}.log)
+	#./main ./configfiles/middleman/ToolChainConfig 2> >(tee middleman_errors_${DATETIME}.log)
+	./main ./configfiles/middleman/ToolChainConfig
 	echo -n "middleman exited with code $? at " >> middleman_runs.log
 	date >> middleman_runs.log
 	sleep 1

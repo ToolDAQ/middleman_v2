@@ -131,6 +131,8 @@ else
 	#echo " sudo -u postgres $(which pg_ctl) start -D ${PGDATA} -s -o \"-p 5432\" -w -t 300;" >> /etc/rc.local
 fi
 
+echo "PGDATA=${PGDATA}" >> SetupDB.sh
+
 echo "creating root database user"
 sudo -u postgres createuser -s root
 echo "creating 'daq' database"
@@ -224,7 +226,9 @@ psql -ddaq -c 'CREATE OR REPLACE FUNCTION "fn_runmode_config_ver"() returns "pg_
 psql -ddaq -c 'CREATE TRIGGER trig_runmode_config_ver BEFORE insert ON runmode_config FOR EACH ROW EXECUTE PROCEDURE fn_runmode_config_ver();'
 
 echo "creating run_info table"
-psql -ddaq -c "CREATE TABLE run_info (run_number integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, start_time timestamp with time zone NOT NULL, stop_time timestamp with time zone, base_config_id int NOT NULL references base_config(config_id), runmode_config_id int NOT NULL references runmode_config(config_id), testing boolean NOT NULL, comments text NOT NULL, bad_devices json NOT NULL DEFAULT '{}');"
+# we use a unique constraint on the start time as a constraint to ensure the middleman lite does not mess up the run sequence
+# if it happens to attempt insertion concurrently with the run coordinator
+psql -ddaq -c "CREATE TABLE run_info (run_number integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, start_time timestamp with time zone UNIQUE NOT NULL, stop_time timestamp with time zone DEFAULT NULL, base_config_id int NOT NULL references base_config(config_id), runmode_config_id int NOT NULL references runmode_config(config_id), testing boolean NOT NULL, comments text NOT NULL, bad_devices json NOT NULL DEFAULT '{}');"
 
 echo "creating devices table"
 # more fields: created on, by? retirement cause?
@@ -357,7 +361,8 @@ echo "creating alarms partition parent and child tables"
 psql -ddaq -c "SELECT partman.create_partition( p_parent_table:= 'public.alarms', p_control := 'first_time', p_interval := '1 day', p_template_table:='public.alarms_template');"
 
 echo "creating insert_alarm function"
-psql -ddaq -c 'CREATE OR REPLACE FUNCTION "alarm_upsert"() RETURNS TRIGGER AS $BODY$ BEGIN UPDATE alarms SET event_counter=event_counter+1, last_time=NEW.first_time WHERE resolve_time IS NULL AND device=NEW.device AND description=NEW.description; IF FOUND THEN RETURN NULL; END IF; NEW.last_time = NEW.first_time; RETURN NEW; END; $BODY$ LANGUAGE plpgsql;'
+# we could amend this to also ignore alarms where there is an existing alarm on the same device, with the same description, and a resolved time later than this alarm time.
+psql -ddaq -c 'CREATE OR REPLACE FUNCTION "alarm_upsert"() RETURNS TRIGGER AS $BODY$ BEGIN UPDATE alarms SET event_counter=event_counter+1, last_time=NEW.first_time WHERE device=NEW.device AND description=NEW.description AND (resolve_time IS NULL OR resolve_time > NEW.first_time); IF FOUND THEN RETURN NULL; END IF; NEW.last_time = NEW.first_time; RETURN NEW; END; $BODY$ LANGUAGE plpgsql;'
 psql -ddaq -c "CREATE TRIGGER trig_alarm_upsert BEFORE INSERT ON alarms FOR EACH ROW EXECUTE FUNCTION alarm_upsert();"
 
 echo "creating global_alerts table"
