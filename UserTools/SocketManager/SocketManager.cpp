@@ -120,7 +120,8 @@ bool SocketManager::Execute(){
 		if(clientlist.size()>0){
 			// if client list is non-empty set as slow control indicator
 			m_data->sc_vars["Clients"]->SetValue(clientlist);
-			std::string recheck = m_data->sc_vars["Clients"]->GetValue<std::string>();
+		} else {
+			m_data->sc_vars["Clients"]->SetValue("no connections");
 		}
 		
 	}
@@ -269,5 +270,5 @@ std::string SocketManager::DisconnectClient(const char* client){
 	container_locker.unlock();
 	new_clients = true;
 	
-	return "All clients disconnected";
+	return "Client "+std::string(client)+" disconnected";
 }

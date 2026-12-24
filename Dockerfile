@@ -26,6 +26,8 @@ RUN cd /opt/middleman \
     && export PATH+=:/usr/pgsql-18/bin && export PGROOT=/var/lib/pgsql/18 \
     && echo 'export PATH+=:/usr/pgsql-18/bin' >> /opt/middleman/Setup.sh \
     && ./SetupDatabase.sh \
+    && . SetupDB.sh \
+    && sudo -u postgres $(which pg_ctl) -D ${PGDATA} stop \
     && cp ./postgresql_lite.conf /var/lib/pgsql/18/data/postgresql.conf
 
 RUN echo "alias cp='cp -i'" >>  /etc/rc.local ;\
@@ -40,4 +42,4 @@ RUN echo "alias cp='cp -i'" >>  /etc/rc.local ;\
 
 #ENTRYPOINT ["/bin/bash"]
 #CMD ["-c",". /etc/rc.local"]
-CMD /bin/bash -c '. /etc/rc.local 2>&1 | tee /web/.rclocal.log'
+CMD /bin/bash -c '. /etc/rc.local 2>&1 | tee /.rclocal.log'
